@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrenador Morse</title>
+
+<style>
+:root{
+  --bg:#000;
+  --card:#0a0a0a;
+  --text:#f5f5f5;
+  --muted:#666;
+  --ok:#22c55e;
+  --bad:#ff3b3b;
+}
+
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:system-ui;
+}
+
+header{
+  text-align:center;
+  padding:25px 10px 5px;
+}
+
+h1{margin:0;font-size:20px;}
+.sub{color:var(--muted);font-size:13px;}
+
+main{max-width:800px;margin:auto;padding:10px;}
+
+.card{
+  background:var(--card);
+  border:1px solid #111;
+  border-radius:14px;
+  padding:16px;
+}
+
+/* indicadores */
+.indicators{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin-bottom:10px;
+}
+
+.dot{
+  width:14px;height:14px;border-radius:50%;
+  background:#111;
+}
+
+.green{background:var(--ok);}
+.red{background:var(--bad);}
+
+/* display morse */
+#big{
+  font-size:40px;
+  text-align:center;
+  margin:10px 0;
+  color:#aaa;
+  min-height:40px;
+}
+
+/* grid */
+.grid{
+  display:grid;
+  grid-template-columns:repeat(6,1fr);
+  gap:10px;
+}
+
+.key{
+  text-align:center;
+  opacity:.4;
+}
+
+.key.active{
+  opacity:1;
+  color:var(--bad);
+}
+
+.letter{font-size:26px;}
+.morse{font-size:12px;color:var(--muted);}
+
+/* outputs */
+.output{
+  margin-top:15px;
+  font-size:22px;
+  min-height:30px;
+  text-align:center;
+}
+
+/* controls */
+.controls{
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  margin-top:15px;
+  flex-wrap:wrap;
+}
+
+button,select{
+  background:#111;
+  border:1px solid #222;
+  color:white;
+  padding:8px 12px;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+footer{
+  text-align:center;
+  color:#666;
+  font-size:13px;
+  margin:30px 0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Entrenador Morse</h1>
+  <p class="sub">Usa la barra espaciadora. Led 1 = Rango de letra. Led 2 = Rango de palabra</p>
+</header>
+
+<main>
+<div class="card">
+
+<div class="indicators">
+  <div id="letterDot" class="dot"></div>
+  <div id="wordDot" class="dot"></div>
+</div>
+
+<div id="big"></div>
+
+<div class="grid" id="grid"></div>
+
+<div class="controls">
+  <button onclick="clearAll()">Limpiar</button>
+
+  <select id="speed">
+    <option value="350">Muy lento</option>
+    <option value="250">Lento</option>
+    <option value="180" selected>Normal</option>
+    <option value="120">Rápido</option>
+  </select>
+</div>
+
+<div class="output" id="output"></div>
+
+</div>
+</main>
+
+<footer>
+Hecho con cariño.<br>
+Tu contribución ayuda a mantener esta herramienta gratuita para todos
+<a href="https://kajiinarumi.com">Apoyar Proyecto</a>
+</footer>
+
+<script>
+let UNIT=180;
+
+document.getElementById("speed").onchange=e=>{
+  UNIT=parseInt(e.target.value);
+};
+
+let pressStart=0;
+let lastRelease=Date.now();
+let current="";
+let output="";
+
+const map={
+".-":"A","-...":"B","-.-.":"C","-..":"D",".":"E",
+"..-.":"F","--.":"G","....":"H","..":"I",".---":"J",
+"-.-":"K",".-..":"L","--":"M","-.":"N","---":"O",
+".--.":"P","--.-":"Q",".-.":"R","...":"S","-":"T",
+"..-":"U","...-":"V",".--":"W","-..-":"X","-.--":"Y",
+"--..":"Z"
+};
+
+const grid=document.getElementById("grid");
+
+Object.entries(map).forEach(([m,l])=>{
+  let d=document.createElement("div");
+  d.className="key";
+  d.id="k"+l;
+  d.innerHTML=`<div class="letter">${l}</div><div class="morse">${m}</div>`;
+  grid.appendChild(d);
+});
+
+function highlight(l){
+  document.querySelectorAll(".key").forEach(k=>k.classList.remove("active"));
+  let el=document.getElementById("k"+l);
+  if(el) el.classList.add("active");
+}
+
+document.addEventListener("keydown",e=>{
+
+  if(e.code==="Backspace"){
+    e.preventDefault();
+    backspace();
+    return;
+  }
+
+  if(e.code==="Space" && !pressStart){
+    pressStart=Date.now();
+  }
+});
+
+document.addEventListener("keyup",e=>{
+  if(e.code!=="Space") return;
+
+  let d=Date.now()-pressStart;
+
+  current+=(d<UNIT*2)?".":"-";
+
+  document.getElementById("big").textContent=current;
+
+  pressStart=0;
+  lastRelease=Date.now();
+});
+
+setInterval(()=>{
+  let gap=Date.now()-lastRelease;
+
+  // focos
+  setDot("letterDot", gap<UNIT*3);
+  setDot("wordDot", gap<UNIT*7);
+
+  if(gap>UNIT*3 && current){
+    if(map[current]){
+      let l=map[current];
+      output+=l;
+      highlight(l);
+    }
+    current="";
+    document.getElementById("big").textContent="";
+    updateOutput();
+  }
+
+  if(gap>UNIT*7 && output.slice(-1)!==" "){
+    output+=" ";
+    updateOutput();
+  }
+
+},50);
+
+function setDot(id,state){
+  let el=document.getElementById(id);
+  el.classList.remove("green","red");
+  el.classList.add(state?"green":"red");
+}
+
+function updateOutput(){
+  document.getElementById("output").textContent=output;
+}
+
+function backspace(){
+  if(current.length>0){
+    current=current.slice(0,-1);
+    document.getElementById("big").textContent=current;
+  }else{
+    output=output.slice(0,-1);
+    updateOutput();
+  }
+}
+
+function clearAll(){
+  current="";
+  output="";
+  document.getElementById("big").textContent="";
+  updateOutput();
+  document.querySelectorAll(".key").forEach(k=>k.classList.remove("active"));
+}
+</script>
+
+</body>
+</html>
